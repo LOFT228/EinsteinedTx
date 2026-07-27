@@ -2,11 +2,22 @@
   "name": "einstainedtx",
   "version": "0.1.0",
   "private": true,
+  "description": "Solana transaction failure decoder — turns raw failures into ranked, human-readable diagnostics.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LOFT228/EinsteinedTx.git"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "check:rpc": "node scripts/check-rpc.mjs",
+    "decode": "node scripts/decode-one.mjs"
   },
   "dependencies": {
     "@solana/web3.js": "^1.95.0",

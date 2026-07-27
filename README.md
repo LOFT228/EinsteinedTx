@@ -64,7 +64,17 @@ Open http://localhost:3000
 
 | Variable | Required | Description |
 | :--- | :--- | :--- |
-| `SOLANA_RPC_URL` | No | Server-side default RPC. Use a Helius/QuickNode URL in production — the public endpoint is heavily rate-limited. |
+| `SOLANA_RPC_URL` | No | Server-side default RPC. Use a Helius/QuickNode URL in production — public endpoints are heavily rate-limited. |
+
+### Dev utilities
+
+```bash
+npm run check:rpc                    # probe RPC endpoints for reachability
+npm run decode -- <signature> 3000   # decode one signature, print full diagnosis
+```
+
+`check:rpc` is useful because some networks block or sinkhole specific RPC
+domains. It reports which endpoints actually respond.
 
 ## Project structure
 
@@ -74,7 +84,7 @@ src/
 │  ├─ api/           # decode, patterns, programs, explain, health
 │  ├─ page.tsx       # hero → decode workspace → pattern library
 │  └─ globals.css    # design system
-├─ components/       # 19 UI components
+├─ components/       # 18 UI components
 ├─ lib/
 │  ├─ rpc.ts             # RPC fetch + orchestration
 │  ├─ logParser.ts       # log → structured events
