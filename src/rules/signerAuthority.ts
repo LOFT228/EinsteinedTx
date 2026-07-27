@@ -1,4 +1,12 @@
 import type { Rule } from "@/types";
+import {
+  hasErrorCode,
+  logsInclude,
+  logsIncludeAny,
+  linesMatching,
+  involvesProgram,
+  TOKEN_PROGRAM_IDS,
+} from "./utils";
 
 export const signerAuthorityRules: Rule[] = [
   {
@@ -39,27 +47,33 @@ export const signerAuthorityRules: Rule[] = [
     label: "Account owner mismatch",
     category: "signer-authority",
     match: (ctx) => {
-      const logs = ctx.logs.join("\n").toLowerCase();
+      if (
+        logsIncludeAny(ctx.logs, [
+          "owner does not match",
+          "provided owner is not allowed",
+        ])
+      )
+        return true;
+
+      // SPL Token 0x4 is OwnerMismatch — only meaningful in scope.
       return (
-        logs.includes("owner does not match") ||
-        logs.includes("provided owner is not allowed") ||
-        logs.includes("custom program error: 0x4")
+        hasErrorCode(ctx.logs, "0x4") &&
+        involvesProgram(ctx.programIds, TOKEN_PROGRAM_IDS)
       );
     },
     score: (ctx) => {
       let s = 0;
-      const logs = ctx.logs.join("\n").toLowerCase();
-      if (logs.includes("owner does not match")) s += 0.7;
-      if (logs.includes("provided owner is not allowed")) s += 0.6;
-      if (logs.includes("custom program error: 0x4")) s += 0.45;
+      if (logsInclude(ctx.logs, "owner does not match")) s += 0.7;
+      if (logsInclude(ctx.logs, "provided owner is not allowed")) s += 0.6;
+      if (
+        hasErrorCode(ctx.logs, "0x4") &&
+        involvesProgram(ctx.programIds, TOKEN_PROGRAM_IDS)
+      )
+        s += 0.45;
       return Math.min(s, 0.92);
     },
     evidence: (ctx) =>
-      ctx.logs.filter(
-        (l) =>
-          l.toLowerCase().includes("owner") ||
-          l.toLowerCase().includes("error: 0x4")
-      ),
+      linesMatching(ctx.logs, ["owner", "custom program error: 0x4"]),
     fix: [
       "Verify the account is owned by the expected program",
       "Check that the token account owner matches the wallet",

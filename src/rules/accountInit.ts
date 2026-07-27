@@ -1,4 +1,12 @@
 import type { Rule } from "@/types";
+import {
+  hasErrorCode,
+  logsInclude,
+  logsIncludeAny,
+  linesMatching,
+  involvesProgram,
+  TOKEN_PROGRAM_IDS,
+} from "./utils";
 
 export const accountInitRules: Rule[] = [
   {
@@ -7,28 +15,37 @@ export const accountInitRules: Rule[] = [
     category: "account-init",
     programScope: ["SPL Token", "Token-2022"],
     match: (ctx) => {
-      const logs = ctx.logs.join("\n").toLowerCase();
+      if (
+        logsIncludeAny(ctx.logs, [
+          "account not initialized",
+          "uninitialized account",
+        ])
+      )
+        return true;
+
+      // SPL Token 0x3 is UninitializedState — only meaningful in scope.
       return (
-        logs.includes("account not initialized") ||
-        logs.includes("custom program error: 0x3") ||
-        logs.includes("uninitialized account")
+        hasErrorCode(ctx.logs, "0x3") &&
+        involvesProgram(ctx.programIds, TOKEN_PROGRAM_IDS)
       );
     },
     score: (ctx) => {
       let s = 0;
-      const logs = ctx.logs.join("\n").toLowerCase();
-      if (logs.includes("account not initialized")) s += 0.6;
-      if (logs.includes("custom program error: 0x3")) s += 0.5;
-      if (logs.includes("uninitialized")) s += 0.2;
+      if (logsInclude(ctx.logs, "account not initialized")) s += 0.6;
+      if (
+        hasErrorCode(ctx.logs, "0x3") &&
+        involvesProgram(ctx.programIds, TOKEN_PROGRAM_IDS)
+      )
+        s += 0.5;
+      if (logsInclude(ctx.logs, "uninitialized")) s += 0.2;
       return Math.min(s, 0.95);
     },
     evidence: (ctx) =>
-      ctx.logs.filter(
-        (l) =>
-          l.toLowerCase().includes("not initialized") ||
-          l.toLowerCase().includes("error: 0x3") ||
-          l.toLowerCase().includes("uninitialized")
-      ),
+      linesMatching(ctx.logs, [
+        "not initialized",
+        "uninitialized",
+        "custom program error: 0x3",
+      ]),
     fix: [
       "Initialize the token account before use",
       "Create the Associated Token Account using `createAssociatedTokenAccountInstruction`",

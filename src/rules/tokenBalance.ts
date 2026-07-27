@@ -1,4 +1,19 @@
 import type { Rule } from "@/types";
+import {
+  hasErrorCode,
+  logsInclude,
+  logsIncludeAny,
+  linesMatching,
+  involvesProgram,
+  TOKEN_PROGRAM_IDS,
+} from "./utils";
+
+const INSUFFICIENT_WORDING = [
+  "insufficient funds",
+  "insufficient lamports",
+  "insufficient balance",
+  "insufficient tokens",
+];
 
 export const tokenBalanceRules: Rule[] = [
   {
@@ -7,38 +22,39 @@ export const tokenBalanceRules: Rule[] = [
     category: "token-balance",
     programScope: ["SPL Token", "Token-2022"],
     match: (ctx) => {
-      const logs = ctx.logs.join("\n").toLowerCase();
+      // Explicit wording is always a valid signal.
+      if (logsIncludeAny(ctx.logs, INSUFFICIENT_WORDING)) return true;
+
+      // SPL Token error 0x1 means InsufficientFunds — but ONLY inside the token
+      // program. The same code in another program means something else entirely,
+      // so require the token program to be involved.
       return (
-        logs.includes("custom program error: 0x1") ||
-        logs.includes("insufficient funds") ||
-        logs.includes("insufficient lamports") ||
-        (logs.includes("error") && logs.includes("transfer"))
+        hasErrorCode(ctx.logs, "0x1") &&
+        involvesProgram(ctx.programIds, TOKEN_PROGRAM_IDS)
       );
     },
     score: (ctx) => {
       let s = 0;
-      const logs = ctx.logs.join("\n").toLowerCase();
-      if (logs.includes("custom program error: 0x1")) s += 0.5;
-      if (logs.includes("insufficient funds")) s += 0.3;
-      if (logs.includes("transfer")) s += 0.15;
-      if (
-        ctx.programIds.some(
-          (p) =>
-            p === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" ||
-            p === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
-        )
-      )
-        s += 0.15;
+      const tokenProgramInvolved = involvesProgram(
+        ctx.programIds,
+        TOKEN_PROGRAM_IDS
+      );
+
+      if (logsInclude(ctx.logs, "insufficient funds")) s += 0.55;
+      if (logsInclude(ctx.logs, "insufficient lamports")) s += 0.3;
+
+      if (hasErrorCode(ctx.logs, "0x1") && tokenProgramInvolved) s += 0.45;
+      if (tokenProgramInvolved) s += 0.15;
+      if (logsInclude(ctx.logs, "instruction: transfer")) s += 0.12;
+
       return Math.min(s, 0.98);
     },
-    evidence: (ctx) => {
-      return ctx.logs.filter(
-        (l) =>
-          l.toLowerCase().includes("error: 0x1") ||
-          l.toLowerCase().includes("insufficient") ||
-          l.toLowerCase().includes("transfer")
-      );
-    },
+    evidence: (ctx) =>
+      linesMatching(ctx.logs, [
+        ...INSUFFICIENT_WORDING,
+        "instruction: transfer",
+        "custom program error: 0x1",
+      ]),
     fix: [
       "Check the token account balance before sending the transaction",
       "Verify the source ATA has sufficient tokens",
@@ -50,26 +66,24 @@ export const tokenBalanceRules: Rule[] = [
     label: "Insufficient SOL for transaction fees",
     category: "token-balance",
     programScope: ["System Program"],
-    match: (ctx) => {
-      const logs = ctx.logs.join("\n").toLowerCase();
-      return (
-        logs.includes("insufficient lamports") ||
-        (logs.includes("transfer:") && logs.includes("insufficient"))
-      );
-    },
+    match: (ctx) =>
+      logsIncludeAny(ctx.logs, [
+        "insufficient lamports",
+        "insufficient funds for rent",
+      ]),
     score: (ctx) => {
       let s = 0;
-      const logs = ctx.logs.join("\n").toLowerCase();
-      if (logs.includes("insufficient lamports")) s += 0.7;
-      if (logs.includes("system program")) s += 0.15;
+      if (logsInclude(ctx.logs, "insufficient lamports")) s += 0.7;
+      if (logsInclude(ctx.logs, "insufficient funds for rent")) s += 0.5;
+      if (involvesProgram(ctx.programIds, ["11111111111111111111111111111111"]))
+        s += 0.15;
       return Math.min(s, 0.95);
     },
     evidence: (ctx) =>
-      ctx.logs.filter(
-        (l) =>
-          l.toLowerCase().includes("insufficient lamports") ||
-          l.toLowerCase().includes("system program")
-      ),
+      linesMatching(ctx.logs, [
+        "insufficient lamports",
+        "insufficient funds for rent",
+      ]),
     fix: [
       "Fund the wallet with enough SOL to cover the transaction fee",
       "Check the fee payer account balance",

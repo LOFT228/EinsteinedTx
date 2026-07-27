@@ -1,4 +1,5 @@
 import type { Rule } from "@/types";
+import { hasErrorCode } from "./utils";
 
 export const programConstraintRules: Rule[] = [
   {
@@ -11,7 +12,7 @@ export const programConstraintRules: Rule[] = [
         logs.includes("constraint was violated") ||
         logs.includes("a has_one constraint was violated") ||
         logs.includes("a raw constraint was violated") ||
-        logs.includes("custom program error: 0x7d") ||
+        hasErrorCode(ctx.logs, "0x7d") ||
         logs.includes("error code: constraintraw") ||
         logs.includes("error code: constrainthasone")
       );
@@ -22,7 +23,7 @@ export const programConstraintRules: Rule[] = [
       if (logs.includes("constraint was violated")) s += 0.7;
       if (logs.includes("has_one constraint")) s += 0.7;
       if (logs.includes("raw constraint")) s += 0.65;
-      if (logs.includes("0x7d")) s += 0.5;
+      if (hasErrorCode(ctx.logs, "0x7d")) s += 0.5;
       if (logs.includes("constraintraw") || logs.includes("constrainthasone"))
         s += 0.6;
       return Math.min(s, 0.95);
@@ -49,14 +50,14 @@ export const programConstraintRules: Rule[] = [
       return (
         logs.includes("account discriminator mismatch") ||
         logs.includes("accountdiscriminatormismatch") ||
-        logs.includes("custom program error: 0xbbf")
+        hasErrorCode(ctx.logs, "0xbbf")
       );
     },
     score: (ctx) => {
       let s = 0;
       const logs = ctx.logs.join("\n").toLowerCase();
       if (logs.includes("discriminator mismatch")) s += 0.8;
-      if (logs.includes("0xbbf")) s += 0.6;
+      if (hasErrorCode(ctx.logs, "0xbbf")) s += 0.6;
       return Math.min(s, 0.92);
     },
     evidence: (ctx) =>

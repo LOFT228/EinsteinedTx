@@ -9,7 +9,8 @@ interface TxInputPanelProps {
 }
 
 const RPC_OPTIONS = [
-  { label: "Mainnet (Public)", value: "https://api.mainnet-beta.solana.com" },
+  { label: "Mainnet", value: "https://solana-rpc.publicnode.com" },
+  { label: "Mainnet (Solana Labs)", value: "https://api.mainnet-beta.solana.com" },
   { label: "Devnet", value: "https://api.devnet.solana.com" },
   { label: "Custom", value: "custom" },
 ];

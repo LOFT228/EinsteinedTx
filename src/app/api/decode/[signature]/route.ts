@@ -7,16 +7,27 @@ const ALLOWED_RPC_HOSTS = new Set([
   "api.mainnet-beta.solana.com",
   "api.devnet.solana.com",
   "api.testnet.solana.com",
+  // Public mainnet mirror. Useful when api.mainnet-beta.solana.com is
+  // unreachable from the client's network (some ISPs sinkhole that domain).
+  "solana-rpc.publicnode.com",
 ]);
+
+const ALLOWED_RPC_SUFFIXES = [
+  ".solana.com",
+  ".helius-rpc.com",
+  ".quiknode.pro",
+  ".publicnode.com",
+];
 
 function isAllowedRpc(endpoint: string | null): string | undefined {
   if (!endpoint) return undefined;
   try {
     const url = new URL(endpoint);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    // HTTPS only: an http endpoint would leak the request in transit and can be
+    // used to reach internal plaintext services.
+    if (url.protocol !== "https:") return undefined;
     if (ALLOWED_RPC_HOSTS.has(url.hostname)) return endpoint;
-    // Allow custom RPCs only on standard Solana ports
-    if (url.hostname.endsWith(".solana.com") || url.hostname.endsWith(".helius-rpc.com") || url.hostname.endsWith(".quiknode.pro")) {
+    if (ALLOWED_RPC_SUFFIXES.some((s) => url.hostname.endsWith(s))) {
       return endpoint;
     }
     return undefined;

@@ -1,4 +1,5 @@
 import type { Rule } from "@/types";
+import { hasErrorCode } from "./utils";
 
 export const invalidInstructionRules: Rule[] = [
   {
@@ -11,7 +12,7 @@ export const invalidInstructionRules: Rule[] = [
         logs.includes("invalid instruction data") ||
         logs.includes("failed to deserialize") ||
         logs.includes("instruction data too small") ||
-        logs.includes("custom program error: 0x66")
+        hasErrorCode(ctx.logs, "0x66")
       );
     },
     score: (ctx) => {
@@ -20,7 +21,7 @@ export const invalidInstructionRules: Rule[] = [
       if (logs.includes("invalid instruction data")) s += 0.75;
       if (logs.includes("failed to deserialize")) s += 0.7;
       if (logs.includes("instruction data too small")) s += 0.65;
-      if (logs.includes("0x66")) s += 0.45;
+      if (hasErrorCode(ctx.logs, "0x66")) s += 0.45;
       return Math.min(s, 0.92);
     },
     evidence: (ctx) =>

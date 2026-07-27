@@ -9,7 +9,12 @@ import { runRuleEngine } from "./ruleEngine";
 import { allRules } from "@/rules";
 import { resolveProgramName } from "./programRegistry";
 
-const PUBLIC_FALLBACK_RPC = "https://api.mainnet-beta.solana.com";
+/**
+ * Public mainnet fallback. Deliberately not api.mainnet-beta.solana.com:
+ * that domain is sinkholed by some ISPs (observed: CERT-UA), which makes it
+ * unreachable for a subset of users. This mirror is reachable and still free.
+ */
+const PUBLIC_FALLBACK_RPC = "https://solana-rpc.publicnode.com";
 
 /**
  * Server-side RPC endpoint.
@@ -109,9 +114,9 @@ export async function fetchAndDecode(
   // Run the scoring engine
   const { primary, alternatives } = runRuleEngine(allRules, ctx);
 
-  // Enrich primary cause with instruction index from logs
+  // Enrich primary cause with the failing instruction index and its program
   if (primary) {
-    const failedIdx = findFailedInstructionIndex(logs);
+    const failedIdx = findFailedInstructionIndex(logs, err);
     if (failedIdx !== null) {
       primary.instructionIndex = failedIdx;
       const instr = instructions[failedIdx];
@@ -135,17 +140,36 @@ export async function fetchAndDecode(
   };
 }
 
-function findFailedInstructionIndex(logs: string[]): number | null {
+/**
+ * Resolves the index of the instruction that failed.
+ *
+ * The authoritative source is the transaction error object, which Solana
+ * returns as `{ InstructionError: [index, reason] }`. Log text is only used as
+ * a fallback, since most programs never print the index.
+ */
+function findFailedInstructionIndex(
+  logs: string[],
+  err: unknown
+): number | null {
+  const fromErr = indexFromErrorObject(err);
+  if (fromErr !== null) return fromErr;
+
   for (let i = logs.length - 1; i >= 0; i--) {
-    const match = logs[i].match(
-      /Program .+ failed.*instruction #?(\d+)/i
-    );
+    const match = logs[i].match(/Program .+ failed.*instruction #?(\d+)/i);
     if (match) return parseInt(match[1], 10);
 
-    const match2 = logs[i].match(
-      /Error processing Instruction (\d+)/i
-    );
+    const match2 = logs[i].match(/Error processing Instruction (\d+)/i);
     if (match2) return parseInt(match2[1], 10);
+  }
+  return null;
+}
+
+function indexFromErrorObject(err: unknown): number | null {
+  if (!err || typeof err !== "object") return null;
+
+  const instructionError = (err as Record<string, unknown>)["InstructionError"];
+  if (Array.isArray(instructionError) && typeof instructionError[0] === "number") {
+    return instructionError[0];
   }
   return null;
 }
