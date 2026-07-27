@@ -1,4 +1,5 @@
 import type { Rule } from "@/types";
+import { extractCustomErrorCode, describeAnchorErrorCode } from "./utils";
 
 export const customProgramErrorRules: Rule[] = [
   {
@@ -7,26 +8,44 @@ export const customProgramErrorRules: Rule[] = [
     category: "custom-program-error",
     match: (ctx) => {
       const logs = ctx.logs.join("\n").toLowerCase();
-      return logs.includes("custom program error:");
+      return (
+        logs.includes("custom program error:") ||
+        extractCustomErrorCode(ctx.err) !== null
+      );
     },
     score: (ctx) => {
-      // Low base score since this is a fallback
+      // Deliberately capped low: this is the fallback when no specific rule
+      // recognizes the failure. Claiming more would be dishonest.
       let s = 0.3;
       const logs = ctx.logs.join("\n").toLowerCase();
-      // Count how many custom errors
       const matches = logs.match(/custom program error: 0x[0-9a-f]+/gi);
       if (matches && matches.length > 0) s += 0.1;
+      // Note: decoding the numeric code adds *information*, not *certainty* —
+      // the error's meaning is still unknown without the program's IDL. It must
+      // not raise the score, or this fallback would masquerade as a diagnosis.
       return Math.min(s, 0.5);
     },
-    evidence: (ctx) =>
-      ctx.logs.filter((l) =>
+    evidence: (ctx) => {
+      const lines = ctx.logs.filter((l) =>
         l.toLowerCase().includes("custom program error:")
-      ),
+      );
+
+      // Surface the decimal code and its Anchor classification, which the raw
+      // hex in the logs does not make obvious.
+      const code = extractCustomErrorCode(ctx.err);
+      if (code !== null) {
+        lines.push(`Decoded error code: ${code} (0x${code.toString(16)})`);
+        const anchorHint = describeAnchorErrorCode(code);
+        if (anchorHint) lines.push(anchorHint);
+      }
+
+      return lines;
+    },
     fix: [
       "Look up the hex error code in the program's source code or IDL",
-      "Check program documentation for the specific error enum",
-      "If using Anchor, decode with `anchor idl parse` or check the errors section",
-      "The same error code may mean different things in different programs — always check the program context",
+      "If the code is 6000 or above, it is an Anchor user-defined error — subtract 6000 to get its position in the program's #[error_code] enum",
+      "Fetch the program's IDL: `anchor idl fetch <programId> --provider.cluster mainnet`",
+      "The same error code means different things in different programs — always check which program failed",
     ],
   },
   {

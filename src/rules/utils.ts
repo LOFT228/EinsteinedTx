@@ -64,3 +64,53 @@ export function involvesProgram(
 ): boolean {
   return programIds.some((p) => candidates.includes(p));
 }
+
+/**
+ * Reads the numeric custom error code from a transaction error object.
+ * Solana returns `{ InstructionError: [index, { Custom: 6010 }] }`.
+ */
+export function extractCustomErrorCode(err: unknown): number | null {
+  if (!err || typeof err !== "object") return null;
+
+  const instructionError = (err as Record<string, unknown>)["InstructionError"];
+  if (!Array.isArray(instructionError) || instructionError.length < 2) return null;
+
+  const reason = instructionError[1];
+  if (reason && typeof reason === "object") {
+    const custom = (reason as Record<string, unknown>)["Custom"];
+    if (typeof custom === "number") return custom;
+  }
+  return null;
+}
+
+/**
+ * Classifies a numeric error code against Anchor's reserved ranges.
+ *
+ * Anchor partitions the error space, so the code alone narrows the cause even
+ * when the program's IDL is unavailable. User-defined errors start at 6000,
+ * which means `code - 6000` is the zero-based position in the program's
+ * `#[error_code]` enum — a concrete thing to look up in the source.
+ */
+export function describeAnchorErrorCode(code: number): string | null {
+  if (code >= 6000) {
+    return `Anchor user-defined error #${code - 6000} (code ${code}) — the ${
+      code - 6000 + 1
+    }th variant in the program's #[error_code] enum`;
+  }
+  if (code >= 3000 && code < 4000) {
+    return `Anchor account error (code ${code}) — account resolution or type mismatch`;
+  }
+  if (code >= 2500 && code < 3000) {
+    return `Anchor require! violation (code ${code})`;
+  }
+  if (code >= 2000 && code < 2500) {
+    return `Anchor constraint violation (code ${code}) — an #[account(...)] constraint failed`;
+  }
+  if (code >= 1000 && code < 2000) {
+    return `Anchor IDL instruction error (code ${code})`;
+  }
+  if (code >= 100 && code < 1000) {
+    return `Anchor instruction error (code ${code})`;
+  }
+  return null;
+}
