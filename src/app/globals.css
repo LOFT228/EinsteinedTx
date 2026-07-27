@@ -1,0 +1,156 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url("https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+:root {
+  /* ── Spawner-inspired palette: near-black + lime signal ── */
+  --accent: #c6f03c; /* electric lime — primary signal */
+  --accent-bright: #e4ff7a; /* lighter lime for highlights */
+  --accent-deep: #9bc22e; /* deeper lime for cube shading */
+  --warning: #f7b955;
+  --error: #ff5d6c;
+  --ink: #0a0a0b; /* near-pure black background */
+  --slate: #111113; /* surface panels */
+  --slate-2: #17171a; /* raised surface */
+  --border: rgba(255, 255, 255, 0.07);
+  --text-main: #f4f4f0; /* warm off-white */
+  --text-muted: #82827a; /* warm muted gray */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--ink);
+  color: var(--text-main);
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Display serif (Newsreader) — editorial headings ── */
+.font-display {
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Grid background overlay */
+.bg-grid-overlay {
+  background-image: linear-gradient(
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px
+    ),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Noise texture */
+.noise-overlay::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.03;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+/* Scanline effect */
+.scanline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255, 255, 255, 0.01) 2px,
+    rgba(255, 255, 255, 0.01) 4px
+  );
+}
+
+/* Signal bloom on primary (lime) actions */
+.signal-bloom {
+  box-shadow: 0 0 14px rgba(198, 240, 60, 0.35),
+    0 0 44px rgba(198, 240, 60, 0.12);
+}
+
+.signal-bloom:hover {
+  box-shadow: 0 0 18px rgba(198, 240, 60, 0.5),
+    0 0 56px rgba(198, 240, 60, 0.18);
+}
+
+/* Confidence meter fill colors */
+.confidence-high {
+  background: linear-gradient(90deg, #9bc22e, #c6f03c, #e4ff7a);
+}
+.confidence-medium {
+  background: linear-gradient(90deg, #f7b955, #c6f03c);
+}
+.confidence-low {
+  background: linear-gradient(90deg, #ff5d6c, #f7b955);
+}
+
+/* Monospace logs */
+.log-line {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  letter-spacing: -0.01em;
+}
+
+/* Glass panel */
+.glass-panel {
+  background: rgba(10, 10, 11, 0.72);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* Micro label */
+.micro-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Pixelated rendering for logo cube */
+.pixelated {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(198, 240, 60, 0.3);
+}
+
+/* Selection */
+::selection {
+  background: rgba(198, 240, 60, 0.85);
+  color: #0a0a0b;
+}
