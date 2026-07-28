@@ -30,6 +30,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# private / internal working documents — not for the public repo
+/docs/
+einstainedTX_project_brief.md
+GRANT_APPLICATION.md
+*.private.md
+
 # typescript
 *.tsbuildinfo
 
